@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#151a22">
+<title>기억 컨베이어</title>
+<meta name="description" content="서른 단어 만에 4%? — 순환 신경망(RNN): 순서 데이터와 3차원 모양, 되먹임 고리와 은닉 상태, 윈도우로 자르기, 기울기 소실과 폭주, LSTM 셀 상태와 세 게이트, GRU 파라미터 수, 예측 오차로 찾는 이상 징후를 손으로 체험하는 앱">
+<style>
+:root{--bg:#151a22;--card:#1c232e;--card2:#25303d;--fg:#eff3f8;--mut:#a3b0c2;--line:#33425a;
+--a:#7cc4ff;--b:#ff9b5c;--ok:#6fdc9a;--bad:#ff7d7d;--gold:#ffd166;--pur:#b79cff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;line-height:1.55}
+[hidden]{display:none!important}
+.wrap{max-width:560px;margin:0 auto;padding:12px 14px 40px}
+h1{font-size:1.2rem;margin:6px 0}
+h1 small{display:block;font-size:.76rem;color:var(--mut);font-weight:400}
+.tabs{display:flex;gap:5px;margin:10px 0}
+.tabs button{flex:1;padding:9px 2px;border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:10px;font-size:.82rem;font-weight:600}
+.tabs button.on{background:#24406e;color:#fff;border-color:var(--a)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+h2{font-size:1rem;margin:2px 0 8px}
+.note{font-size:.86rem;color:var(--mut);margin:8px 0 0}
+.note b{color:var(--fg)}
+.btn{padding:11px 14px;border-radius:12px;border:0;background:linear-gradient(135deg,#2f6fd0,#7cc4ff);color:#fff;font-weight:800;font-size:.95rem;flex:1}
+.btn.sec{background:var(--card2);border:1px solid var(--line);color:var(--fg);font-weight:700}
+.btn.sm{flex:none;padding:7px 11px;font-size:.82rem}
+.btn:disabled{opacity:.4}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row+.row{margin-top:8px}
+.pill{padding:7px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card2);color:var(--fg);font-size:.84rem}
+.pill.on{border-color:var(--gold);background:#4a3e1a;color:#fff}
+.lbl{font-size:.8rem;color:var(--mut)}
+canvas{display:block;width:100%;border-radius:12px;background:#10141b;margin-top:8px;touch-action:none}
+.say{background:#16304c;border-left:3px solid var(--a);border-radius:8px;padding:9px 11px;font-size:.92rem;margin-top:10px}
+.say b{color:#fff}
+.say.q{border-left-color:var(--b);background:#2e2118}
+.res{margin-top:10px;font-size:.92rem;border-radius:10px;padding:10px 12px}
+.res.g{background:#16352a;border:1px solid #2f7a52}
+.res.r{background:#3a1d1d;border:1px solid #8a3a3a}
+.res.y{background:#3a3218;border:1px solid #8a7a3a}
+.code{background:#0f131a;border:1px solid #26324a;border-radius:10px;padding:9px 11px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.8rem;line-height:1.65;white-space:pre;overflow-x:auto;margin-top:8px}
+.code .k{color:#ff9bd2}.code .s{color:#a5e38a}.code .c{color:#6b7a90}.code .n{color:#ffd166}.code .f{color:#7cc4ff}
+.out{background:#0b0e13;border-radius:10px;padding:8px 11px;margin-top:8px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.8rem;white-space:pre-wrap;word-break:break-all}
+.out .p{color:#6b7a90}.out .o{color:#6fdc9a}.out .w{color:#ffd166}.out .e{color:#ff7d7d}
+.opts{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.opts button{text-align:left;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--fg);font-size:.92rem}
+.opts button.right{border-color:#6fdc9a;background:#16352a}
+.opts button.wrong{border-color:#ff7d7d;background:#3a1d1d}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.stats div{background:var(--card2);border-radius:10px;padding:7px 6px;text-align:center;font-size:.74rem;color:var(--mut)}
+.stats div b{display:block;font-size:1.02rem;color:var(--fg);font-variant-numeric:tabular-nums}
+.sl{display:grid;grid-template-columns:84px 1fr 54px;gap:8px;align-items:center;font-size:.84rem;margin-top:6px}
+.sl b{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%}
+input[type=text]{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#10141b;color:var(--fg);font-size:.92rem}
+.sum3{margin-top:12px;background:linear-gradient(135deg,#1d3358,#3a2a5a);border-radius:14px;padding:12px 14px}
+.sum3 ol{margin:4px 0;padding-left:20px;font-size:.92rem}
+.mine{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.mine div{display:flex;justify-content:space-between;gap:8px;background:var(--card2);border-radius:10px;padding:8px 10px;font-size:.88rem}
+.mine button{border:0;background:none;color:var(--mut);font-size:.9rem}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#000c;color:#fff;padding:10px 16px;border-radius:999px;font-size:.9rem;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+footer{text-align:center;color:var(--mut);font-size:.78rem;margin-top:18px}
+footer a{color:var(--mut)}
+.tw{overflow-x:auto;margin-top:8px;border-radius:10px;border:1px solid #26324a}
+table.df{border-collapse:collapse;width:100%;font-size:.82rem;font-variant-numeric:tabular-nums;background:#0f131a}
+table.df th,table.df td{padding:6px 8px;text-align:center;border-bottom:1px solid #222b38}
+table.df thead th{background:#1a2230;color:#a3b0c2}
+.ax{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+.ax button{padding:6px 9px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--fg);font-size:.8rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🧠 기억 컨베이어<small>서른 단어 만에 4%? — 순환 신경망 RNN·LSTM·GRU</small></h1>
+<div class="tabs">
+  <button class="on" data-tab="t1">① 순서·RNN</button>
+  <button data-tab="t2">② 윈도우</button>
+  <button data-tab="t3">③ 기울기</button>
+  <button data-tab="t4">④ LSTM·GRU</button>
+</div>
+
+<!-- ① -->
+<section id="tab-t1">
+  <div class="card">
+    <h2>🇫🇷 첫 장면: 처음 나온 단서가 바래 간다</h2>
+    <p class="note" style="margin-top:0">학습 신호가 한 단어를 거슬러 갈 때마다 <b>0.9배</b>로 줄어든다고 해 봅시다(설명용 단순화). 단어를 눌러 신호가 얼마나 남는지 보세요.</p>
+    <div class="sl"><span>거슬러 갈 단어</span><input type="range" id="hkK" min="0" max="50" value="30"><b id="hkKv">30</b></div>
+    <canvas id="hkCv"></canvas>
+    <div class="stats"><div>한 걸음 배율<b>× 0.9</b></div><div>걸음 수<b id="hkS">-</b></div><div>남은 신호<b id="hkR">-</b></div></div>
+    <div id="hkMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>⏱️ 순서가 곧 의미인 데이터</h2>
+    <p class="note" style="margin-top:0">두 설비 모두 지금 압력은 <b>100</b>입니다(가상 기록). 같은 100일까요?</p>
+    <canvas id="seqCv"></canvas>
+    <div class="row" style="margin-top:8px"><button class="pill on" data-sh="2">보통 표: (샘플, 특성)</button><button class="pill" data-sh="3">순서 데이터: (샘플, 타임스텝, 특성)</button></div>
+    <canvas id="shCv"></canvas>
+    <div id="shMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>🔁 되먹임 고리를 펼치면</h2>
+    <div class="sl"><span>문장 길이</span><input type="range" id="unN" min="2" max="8" value="4"><b id="unNv">4</b></div>
+    <canvas id="unCv"></canvas>
+    <div class="stats"><div>펼친 상자<b id="unB">-</b></div><div>가중치 세트<b>1개 (공유)</b></div><div>가중치 수 (특성 2, 단위 64)<b>4,288</b></div></div>
+    <div class="say">펼친 그림의 상자들은 모두 <b>같은 가중치</b>를 나눠 씁니다. 같은 규칙 하나를 시점마다 되풀이하므로 문장이 길어져도 <b>가중치 수는 늘지 않습니다</b>.</div>
+  </div>
+
+  <div class="card">
+    <h2>🫙 기억을 담는 그릇, 은닉 상태 h</h2>
+    <div class="out">hₜ = tanh( w_h · hₜ₋₁ + w_x · xₜ )</div>
+    <div class="sl"><span>w_h (기억)</span><input type="range" id="hsW" min="0" max="1.5" step="0.05" value="0.5"><b id="hsWv">0.50</b></div>
+    <div class="sl"><span>w_x (입력)</span><input type="range" id="hsX" min="0.2" max="2" step="0.1" value="1"><b id="hsXv">1.0</b></div>
+    <p class="cap">입력 x (눌러서 0 ↔ 1)</p>
+    <div class="ax" id="hsIn"></div>
+    <canvas id="hsCv"></canvas>
+    <div class="row" style="margin-top:8px"><button class="btn sec sm" id="hsEx">원고 예 (0.5, 1, 입력 1·0·0·0)</button></div>
+    <div class="out" id="hsOut"></div>
+    <div id="hsMsg"></div>
+  </div>
+</section>
+
+<!-- ② -->
+<section id="tab-t2" hidden>
+  <div class="card">
+    <h2>🪟 끝없는 기록을 윈도우로 자르기</h2>
+    <p class="note" style="margin-top:0">가상의 센서 기록 20개. 창을 한 칸씩 밀며 <b>문제 x</b>와 <b>정답 y</b> 쌍을 만듭니다.</p>
+    <div class="sl"><span>윈도우 크기</span><input type="range" id="wnW" min="2" max="10" value="5"><b id="wnWv">5</b></div>
+    <div class="sl"><span>지평</span><input type="range" id="wnH" min="1" max="5" value="1"><b id="wnHv">1</b></div>
+    <canvas id="wnCv"></canvas>
+    <div class="row" style="margin-top:8px"><button class="btn" id="wnNext">창 한 칸 밀기 ▶</button><button class="btn sec sm" id="wnReset">처음으로</button></div>
+    <div class="out" id="wnOut"></div>
+    <div class="stats"><div>샘플 수 (N = 20)<b id="wnN">-</b></div><div>기록 100개라면<b id="wnN100">-</b></div><div>공식<b style="font-size:.82rem">N − w − h + 1</b></div></div>
+  </div>
+
+  <div class="card">
+    <h2>❓ 퀴즈 ① 측정값 100개, 윈도우 5, 지평 1 — 학습 샘플은 몇 개?</h2>
+    <div class="opts" id="q1">
+      <button data-a="a">95개</button>
+      <button data-a="b">96개</button>
+      <button data-a="c">100개</button>
+    </div>
+    <div id="q1Msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>📦 RNN에 넣을 모양</h2>
+    <div class="row"><span class="lbl">특성</span><button class="pill" data-ft="1">온도만 (1)</button><button class="pill on" data-ft="2">온도·압력 (2)</button><button class="pill" data-ft="3">+ 진동 (3)</button></div>
+    <div class="sl"><span>기록 길이 N</span><input type="range" id="fsN" min="20" max="200" step="10" value="100"><b id="fsNv">100</b></div>
+    <div class="out" id="fsOut"></div>
+    <div class="say q">순환 신경망에 넣을 때 가장 자주 틀리는 부분이 이 <b>3차원 모양</b>입니다. 2차원 (샘플, 특성)으로 넣으면 시간 축이 없어 오류가 납니다.</div>
+  </div>
+</section>
+
+<!-- ③ -->
+<section id="tab-t3" hidden>
+  <div class="card">
+    <h2>📉 사라지는 기울기, 폭주하는 기울기</h2>
+    <p class="note" style="margin-top:0">시간에 따른 역전파: 오차 신호가 한 시점을 거슬러 갈 때마다 같은 배율이 <b>거듭 곱해집니다</b>(단순화).</p>
+    <div class="sl"><span>한 걸음 배율</span><input type="range" id="gdF" min="0.5" max="1.2" step="0.01" value="0.9"><b id="gdFv">0.90</b></div>
+    <div class="sl"><span>거슬러 갈 걸음</span><input type="range" id="gdK" min="1" max="100" value="30"><b id="gdKv">30</b></div>
+    <div class="row" style="margin-top:6px"><button class="btn sec sm" data-gp="0.9,30">0.9 × 30</button><button class="btn sec sm" data-gp="0.9,50">0.9 × 50</button><button class="btn sec sm" data-gp="0.5,100">0.5 × 100</button><button class="btn sec sm" data-gp="1.1,50">1.1 × 50</button><button class="pill" id="gdClip">클리핑 켜기</button></div>
+    <canvas id="gdCv"></canvas>
+    <div class="out" id="gdOut"></div>
+    <div id="gdMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>📄 장기 의존성 문제</h2>
+    <p class="note" style="margin-top:0">단서와 질문 사이 거리를 늘려 보세요. 기본 RNN은 바로 앞의 정보는 잘 쓰지만, 단서가 멀어질수록 놓칩니다.</p>
+    <div class="sl"><span>단서와의 거리</span><input type="range" id="ldD" min="1" max="40" value="3"><b id="ldDv">3</b></div>
+    <div class="out" id="ldOut"></div>
+    <div class="stats"><div>기본 RNN (×0.9)<b id="ldR" style="color:#ff7d7d">-</b></div><div>LSTM 셀 길 (×0.99)<b id="ldL" style="color:#6fdc9a">-</b></div><div>단어 수<b id="ldN">-</b></div></div>
+  </div>
+</section>
+
+<!-- ④ -->
+<section id="tab-t4" hidden>
+  <div class="card">
+    <h2>🚚 곱하지 않고 더하는 길: LSTM 셀 상태</h2>
+    <p class="note" style="margin-top:0">셀 상태는 사슬 전체를 관통하는 <b>컨베이어 벨트</b>. 세 개의 문(시그모이드, 0~1)이 무엇을 덜어 내고 얹고 꺼낼지 정합니다.</p>
+    <div class="sl"><span>이전 셀 c</span><input type="range" id="lcC" min="-10" max="10" step="0.5" value="10"><b id="lcCvl">10</b></div>
+    <div class="sl"><span>망각 f</span><input type="range" id="lcF" min="0" max="1" step="0.05" value="0.9"><b id="lcFv">0.90</b></div>
+    <div class="sl"><span>입력 i</span><input type="range" id="lcI" min="0" max="1" step="0.05" value="0.5"><b id="lcIv">0.50</b></div>
+    <div class="sl"><span>새 내용 g</span><input type="range" id="lcG" min="-5" max="5" step="0.5" value="4"><b id="lcGv">4</b></div>
+    <div class="sl"><span>출력 o</span><input type="range" id="lcO" min="0" max="1" step="0.05" value="0.6"><b id="lcOv">0.60</b></div>
+    <canvas id="lcCv"></canvas>
+    <div class="out" id="lcOut"></div>
+    <div class="row" style="margin-top:8px"><button class="btn sec sm" id="lcQ">퀴즈 숫자 (10, 0.9, 0.5, 4)</button><button class="btn sec sm" id="lcKeep">그대로 넘기기 (f=1, i=0)</button></div>
+    <p class="cap">※ 실제 새 내용 g는 tanh가 만들어 −1~1 사이입니다. 원고 퀴즈의 4는 곱셈·덧셈 연습용 숫자라 범위를 넓혀 두었습니다.</p>
+  </div>
+
+  <div class="card">
+    <h2>❓ 퀴즈 ② 이전 셀 10, 망각 0.9, 입력 0.5, 새 내용 4 — 새 셀 상태는?</h2>
+    <div class="opts" id="q2">
+      <button data-a="a">9</button>
+      <button data-a="b">11</button>
+      <button data-a="c">14</button>
+    </div>
+    <div id="q2Msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>🕰️ 왜 오래 기억하나</h2>
+    <div class="sl"><span>망각 게이트 f</span><input type="range" id="lmF" min="0.5" max="1" step="0.01" value="0.99"><b id="lmFv">0.99</b></div>
+    <canvas id="lmCv"></canvas>
+    <div class="stats"><div>기본 RNN 50걸음 (×0.9)<b style="color:#ff7d7d">0.5%</b></div><div>셀 상태 50걸음<b id="lmL" style="color:#6fdc9a">-</b></div><div>차이<b id="lmX">-</b></div></div>
+    <div id="lmMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>🪶 더 가볍게, GRU — 가중치 수 비교</h2>
+    <p class="note" style="margin-top:0">케라스 기본 설정(GRU reset_after=True) 기준 공식입니다.</p>
+    <div class="sl"><span>입력 특성</span><input type="range" id="pmF" min="1" max="10" value="2"><b id="pmFv">2</b></div>
+    <div class="sl"><span>단위 수</span><input type="range" id="pmU" min="8" max="128" step="8" value="64"><b id="pmUv">64</b></div>
+    <canvas id="pmCv"></canvas>
+    <div class="out" id="pmOut"></div>
+    <div class="say">데이터가 아주 길고 관계가 복잡하면 <b>LSTM</b>, 빠른 추론과 적은 자원이 중요하면 <b>GRU</b>가 유리한 편. 실제로는 <b>둘 다 돌려 보고 검증 성능</b>으로 고릅니다.</div>
+  </div>
+
+  <div class="card">
+    <h2>🚨 예측 오차가 경보가 된다</h2>
+    <p class="note" style="margin-top:0">정상 기록으로만 학습한 모델이 다음 값을 예측했다고 <b>가정한 시뮬레이션</b>입니다(가상 기록, 실제 학습 결과 아님).</p>
+    <div class="sl"><span>경보 문턱</span><input type="range" id="anT" min="0.5" max="6" step="0.1" value="3"><b id="anTv">3.0</b></div>
+    <canvas id="anCv"></canvas>
+    <div id="anMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>🐍 케라스로 보면</h2>
+    <div class="code"><span class="k">import</span> numpy <span class="k">as</span> np
+<span class="k">from</span> tensorflow <span class="k">import</span> keras
+<span class="k">def</span> <span class="f">make_windows</span>(data, w=<span class="n">5</span>, h=<span class="n">1</span>):   <span class="c"># data: (N, 특성)</span>
+    X = [data[i:i+w] <span class="k">for</span> i <span class="k">in</span> <span class="f">range</span>(<span class="f">len</span>(data)-w-h+<span class="n">1</span>)]
+    y = [data[i+w+h-<span class="n">1</span>, <span class="n">0</span>] <span class="k">for</span> i <span class="k">in</span> <span class="f">range</span>(<span class="f">len</span>(data)-w-h+<span class="n">1</span>)]
+    <span class="k">return</span> np.array(X), np.array(y)
+X, y = <span class="f">make_windows</span>(np.random.rand(<span class="n">100</span>, <span class="n">2</span>))   <span class="c"># X.shape = (95, 5, 2)</span>
+
+model = keras.<span class="f">Sequential</span>([
+    keras.Input(shape=(<span class="n">5</span>, <span class="n">2</span>)),              <span class="c"># (타임스텝, 특성)</span>
+    keras.layers.<span class="f">LSTM</span>(<span class="n">64</span>),                 <span class="c"># 17,152 (GRU면 13,056)</span>
+    keras.layers.<span class="f">Dense</span>(<span class="n">1</span>)])
+model.<span class="f">compile</span>(optimizer=<span class="s">'adam'</span>, loss=<span class="s">'mse'</span>)
+model.<span class="f">fit</span>(X, y, epochs=<span class="n">20</span>)
+<span class="c"># 기울기 폭주 대비: keras.optimizers.Adam(clipnorm=1.0)</span>
+err = np.<span class="f">abs</span>(y_true - model.<span class="f">predict</span>(X_new).ravel())   <span class="c"># 예측 오차 → 경보</span></div>
+  </div>
+
+  <div class="card">
+    <h2>📌 세 줄 정리</h2>
+    <div class="sum3"><ol>
+      <li>RNN은 <b>은닉 상태</b>를 다음 시점에 넘겨 기억을 잇고, 시계열은 <b>윈도우</b>로 잘라 (샘플, 타임스텝, 특성) 모양으로 넣는다.</li>
+      <li>1보다 작은 수가 거듭 곱해지면 <b>기울기가 사라져</b> 먼 과거를 잊는다.</li>
+      <li><b>LSTM</b>은 셀 상태와 세 게이트로 <b>더하며</b> 기억을 지키고, <b>GRU</b>는 두 게이트로 가볍게 만든다.</li>
+    </ol></div>
+  </div>
+
+  <div class="card">
+    <h2>🤔 생각해 볼 질문</h2>
+    <p class="note" style="margin-top:0">내가 다루는 데이터 가운데 <b>순서가 의미를 갖는 것</b>은? 다음 값을 맞히려면 과거를 <b>얼마나 길게</b> 봐야 할까요? (이 기기에만 저장)</p>
+    <div class="row" style="margin-top:8px"><input type="text" id="myIn" maxlength="60" placeholder="예: 매장 일별 매출 — 윈도우 7일(요일 흐름)"><button class="btn sm" id="myAdd">추가</button></div>
+    <div class="mine" id="mine"></div>
+  </div>
+</section>
+
+<footer>© 2026 정필 수심명 · <a href="https://blog.naver.com/omyman" target="_blank" rel="noopener">blog.naver.com/omyman</a><br>지능 10 부록 · 인터넷 없이 동작</footer>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+(()=>{
+'use strict';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),1800);}
+let touched=false;document.addEventListener('pointerdown',()=>{touched=true;},{once:true,capture:true});
+const vib=n=>{if(!touched)return;try{navigator.vibrate&&navigator.vibrate(n);}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function prep(cv,ratio){const dpr=Math.min(2,window.devicePixelRatio||1),w=cv.clientWidth||320,h=Math.round(w*ratio);
+  cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);return{c,w,h};}
+function T(c,s,x,y,col,size,al,bl,wt){c.fillStyle=col;c.font=`${wt||''} ${size||12}px -apple-system,"Malgun Gothic",sans-serif`;c.textAlign=al||'center';c.textBaseline=bl||'middle';c.fillText(s,x,y);}
+function single(sel,attr,fn){$$(sel).forEach(b=>b.onclick=()=>{$$(sel).forEach(x=>x.classList.toggle('on',x===b));vib(8);fn(b.dataset[attr]);});}
+function quiz(id,ans,fn){$$(`#${id} button`).forEach(b=>b.onclick=()=>{const ok=b.dataset.a===ans;$$(`#${id} button`).forEach(x=>x.className=x.dataset.a===ans?'right':x===b?'wrong':'');vib(ok?[30,40,60]:80);$(`#${id}Msg`).innerHTML=fn(ok);});}
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(r){let u=0,v=0;while(!u)u=r();while(!v)v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function rr(c,x,y,w,h,r){r=Math.min(r,Math.abs(w)/2,Math.abs(h)/2);c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
+function arrow(c,x0,y0,x1,y1,col,lw){const a=Math.atan2(y1-y0,x1-x0);c.strokeStyle=col;c.fillStyle=col;c.lineWidth=lw||2;c.beginPath();c.moveTo(x0,y0);c.lineTo(x1-6*Math.cos(a),y1-6*Math.sin(a));c.stroke();c.beginPath();c.moveTo(x1,y1);c.lineTo(x1-8*Math.cos(a-.45),y1-8*Math.sin(a-.45));c.lineTo(x1-8*Math.cos(a+.45),y1-8*Math.sin(a+.45));c.closePath();c.fill();}
+const CA='#7cc4ff',CB='#ff9b5c',GO='#ffd166',OK='#6fdc9a',BAD='#ff7d7d',PU='#b79cff',MU='#a3b0c2';
+const pc=v=>{const p=v*100;return p>=10?p.toFixed(1)+'%':p>=.1?p.toFixed(2)+'%':sci(p)+'%';};
+const sup=n=>String(n).split('').map(d=>'⁰¹²³⁴⁵⁶⁷⁸⁹'['0123456789'.indexOf(d)]||(d==='-'?'⁻':d)).join('');
+const sci=v=>{if(v===0)return'0';const e=Math.floor(Math.log10(Math.abs(v))),m=v/10**e;return Math.abs(e)<4?String(+v.toPrecision(4)):`${m.toFixed(2)}×10${sup(e)}`;};
+const fmt=n=>n.toLocaleString('en-US');
+
+/* ===== ① 첫 장면 ===== */
+const WD='저는 어린 시절을 프랑스에서 보냈고, 그 뒤로 여러 나라를 옮겨 다니며 일했고, 지금은 서울에서 작은 회사를 운영하는데, 그래서 저는 무슨 말을 가장 편하게 할까요?'.split(' ');const LAST=WD.length-1,FR=3;
+function hkDraw(){const k=+$('#hkK').value;$('#hkKv').textContent=k;const{c,w,h}=prep($('#hkCv'),.56);c.font='700 13px -apple-system,"Malgun Gothic",sans-serif';
+  let x=10,y=22;const pos=[];WD.forEach((wd,i)=>{const tw=c.measureText(wd).width+12;if(x+tw>w-8){x=10;y+=30;}pos.push([x,y,tw]);x+=tw+5;});
+  WD.forEach((wd,i)=>{const d=LAST-i,s=Math.pow(.9,d),[px,py,tw]=pos[i];c.globalAlpha=.15+.85*s;c.fillStyle=i===FR?'#4a3e1a':'#25303d';rr(c,px,py-11,tw,22,6);c.fill();
+    if(i===FR){c.strokeStyle=GO;c.lineWidth=2;c.stroke();}T(c,wd,px+tw/2,py,i===FR?GO:'#eff3f8',13,'center','middle','700');c.globalAlpha=1;});
+  hkDraw.pos=pos;const by=y+30;T(c,`'프랑스에서'는 질문에서 ${LAST-FR}단어 앞 → 0.9^${LAST-FR} ≈ ${pc(Math.pow(.9,LAST-FR))}`,10,Math.min(by,h-28),GO,11,'left','middle','700');T(c,'글자가 흐릴수록 신호가 약함 · 단어를 누르면 그 거리로',10,Math.min(by,h-28)+18,MU,10,'left');
+  const r=Math.pow(.9,k);$('#hkS').textContent=k;$('#hkR').textContent=pc(r);
+  $('#hkMsg').innerHTML=`<div class="res ${r<.1?'r':r<.5?'y':'g'}">0.9를 ${k}번 곱하면 <b>${r.toFixed(4)}</b>${k===30?' — 원고처럼 서른 단어면 <b>4%</b>만 남습니다.':k===50?' — 쉰 단어면 <b>0.5%</b>.':'.'} 사람은 처음 나온 프랑스를 금방 찾지만, 가장 단순한 순환 신경망은 이 단서를 자주 놓칩니다. 이유는 <b>③ 기울기</b> 탭에서.</div>`;}
+$('#hkK').oninput=hkDraw;
+$('#hkCv').addEventListener('click',e=>{const r=$('#hkCv').getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;(hkDraw.pos||[]).forEach(([px,py,tw],i)=>{if(x>=px&&x<=px+tw&&y>=py-11&&y<=py+11){$('#hkK').value=LAST-i;hkDraw();vib(10);}});});
+
+/* ===== ① 순서 데이터 ===== */
+function seqDraw(){const{c,w,h}=prep($('#seqCv'),.42);const half=w/2,L=8;
+  [[0,'설비 ①: 계속 100',t=>100,OK],[1,'설비 ②: 50에서 방금 치솟음',t=>t<9?50+(t%2)*2:100,BAD]].forEach(([k,nm,f,col])=>{const x0=k*half+L,W=half-2*L,Tp=26,B=h-14;T(c,nm,x0,12,col,11,'left','middle','700');
+    c.strokeStyle='#26324a';c.strokeRect(x0,Tp,W,B-Tp);c.strokeStyle=col;c.lineWidth=2.5;c.beginPath();for(let t=0;t<12;t++){const x=x0+W*t/11,y=B-(B-Tp)*(f(t)-30)/85;t?c.lineTo(x,y):c.moveTo(x,y);}c.stroke();
+    const ye=B-(B-Tp)*70/85;c.beginPath();c.arc(x0+W,ye,5,0,7);c.fillStyle=col;c.fill();T(c,'지금 100',x0+W-6,ye+16,'#eff3f8',10,'right');});}
+let shM='2';
+function shDraw(){const{c,w,h}=prep($('#shCv'),.62);const three=shM==='3';const g=Math.min(w/14,22);
+  if(!three){const x0=w/2-g*1.5,y0=24;for(let i=0;i<6;i++)for(let j=0;j<3;j++){c.fillStyle='#25303d';c.fillRect(x0+j*g,y0+i*g,g-2,g-2);}T(c,'특성 →',x0+1.5*g,14,MU,10);T(c,'샘플 ↓',x0-8,y0+3*g,MU,10,'right');}
+  else{const dz=g*.55,x0=w/2-g*3,y0=24+4*dz;for(let k=4;k>=0;k--)for(let i=0;i<5;i++)for(let j=0;j<2;j++){c.fillStyle=k===0?'#2f6fd0':`rgba(47,111,208,${.25+.1*(4-k)})`;c.fillRect(x0+j*g+k*dz,y0+i*g-k*dz,g-2,g-2);}
+    T(c,'특성 →',x0+g,y0+5*g+10,MU,10);T(c,'샘플 ↓',x0-8,y0+2.5*g,MU,10,'right');T(c,'↗ 타임스텝 (시간 축)',x0+2*g+4*dz+6,y0-4*dz,GO,11,'left','middle','700');}
+  $('#shMsg').innerHTML=`<div class="res ${three?'g':'y'}">${three?'순서 데이터는 가운데에 <b>시간 축</b>이 끼어 (샘플, 타임스텝, 특성) <b>세 축</b>이 됩니다. 예: 기록 100개를 윈도우 5로 자르고 온도·압력 2개면 <b>(95, 5, 2)</b>.':'보통 표는 (샘플, 특성) <b>두 축</b>. 고양이 사진의 픽셀처럼 순서가 의미를 갖지 않을 때는 이걸로 충분합니다.'}</div>`;}
+single('[data-sh]','sh',v=>{shM=v;shDraw();});
+
+/* ===== ① 펼치기 ===== */
+function unDraw(){const n=+$('#unN').value;$('#unNv').textContent=n;$('#unB').textContent=n;const{c,w,h}=prep($('#unCv'),.58);const bw=Math.min(54,(w-20)/n-14),gap=(w-20-n*bw)/(n-1||1);const y=h/2-14;
+  for(let i=0;i<n;i++){const x=10+i*(bw+gap);c.fillStyle='#1d3554';rr(c,x,y,bw,36,8);c.fill();c.strokeStyle=CA;c.lineWidth=1.5;c.stroke();T(c,'W',x+bw/2,y+18,GO,13,'center','middle','800');
+    arrow(c,x+bw/2,y+70,x+bw/2,y+40,MU,1.5);T(c,`x${i+1}`,x+bw/2,y+80,MU,11);arrow(c,x+bw/2,y-2,x+bw/2,y-26,OK,1.5);T(c,`h${i+1}`,x+bw/2,y-34,OK,11,'center','middle','700');
+    if(i<n-1)arrow(c,x+bw+2,y+18,x+bw+gap-2,y+18,GO,2);}
+  T(c,'같은 W를 모든 시점이 나눠 씀',w/2,h-8,GO,10);}
+$('#unN').oninput=unDraw;
+
+/* ===== ① 은닉 상태 ===== */
+let hsX=[1,0,0,0];
+function hsBtns(){$('#hsIn').innerHTML=hsX.map((v,i)=>`<button data-i="${i}" style="${v?'border-color:#ffd166;background:#4a3e1a':''}">x${i+1} = ${v}</button>`).join('');$$('#hsIn button').forEach(b=>b.onclick=()=>{hsX[+b.dataset.i]^=1;hsBtns();hsDraw();vib(8);});}
+function hsDraw(){const wh=+$('#hsW').value,wx=+$('#hsX').value;$('#hsWv').textContent=wh.toFixed(2);$('#hsXv').textContent=wx.toFixed(1);let hh=0;const H=[],ln=[];
+  hsX.forEach((x,i)=>{const z=wh*hh+wx*x,n=Math.tanh(z);ln.push(`h${i+1} = tanh(${wh.toFixed(2)}×${hh.toFixed(3)} + ${wx.toFixed(1)}×${x}) = tanh(${z.toFixed(3)}) = <span class="w">${n.toFixed(3)}</span>`);hh=n;H.push(n);});
+  const{c,w,h}=prep($('#hsCv'),.45);const L=34,B=h-22,Tp=12,bw=(w-L-10)/4;c.strokeStyle='#33425a';c.beginPath();c.moveTo(L,B);c.lineTo(w-6,B);c.stroke();
+  [0,.5,1].forEach(v=>{const y=B-(B-Tp)*v;T(c,String(v),L-5,y,'#5a6b85',9,'right');});
+  H.forEach((v,i)=>{const x=L+i*bw+8,y=B-(B-Tp)*Math.max(0,v);c.fillStyle=OK;rr(c,x,y,bw-16,B-y,5);c.fill();T(c,v.toFixed(2),x+(bw-16)/2,y-8,'#eff3f8',11,'center','middle','700');T(c,`h${i+1}`,x+(bw-16)/2,B+11,MU,10);});
+  $('#hsOut').innerHTML=ln.join('\n');const ex=wh===.5&&wx===1&&hsX.join('')==='1000';
+  $('#hsMsg').innerHTML=`<div class="res ${ex?'g':'y'}">${ex?'원고 예: <b>0.76, 0.36, 0.18, 0.09</b>. 첫 입력의 흔적이 매번 <b>절반쯤</b>(w_h = 0.5)으로 줄어듭니다. 기억은 이어지지만 저절로 바래 갑니다.':'기억 가중치 w_h가 작을수록 과거의 흔적이 빨리 바래고, 크면 오래 남지만 tanh 때문에 −1~1 밖으로는 못 나갑니다.'}</div>`;}
+$('#hsW').oninput=hsDraw;$('#hsX').oninput=hsDraw;$('#hsEx').onclick=()=>{$('#hsW').value=.5;$('#hsX').value=1;hsX=[1,0,0,0];hsBtns();hsDraw();vib(10);};
+
+/* ===== ② 윈도우 ===== */
+const WS=(()=>{const r=rng(31);return Array.from({length:20},(_,t)=>Math.round(50+8*Math.sin(t/3)+t*.6+2*gauss(r)));})();let wnP=0;
+function wnDraw(){const w0=+$('#wnW').value,hz=+$('#wnH').value;$('#wnWv').textContent=w0;$('#wnHv').textContent=hz;const N=WS.length,M=N-w0-hz+1;if(wnP>=M)wnP=0;
+  const{c,w,h}=prep($('#wnCv'),.48);const L=10,R=w-10,Tp=26,B=h-22,dx=(R-L)/(N-1);const Y=v=>B-(B-Tp)*(v-40)/35;
+  c.fillStyle='rgba(124,196,255,.15)';c.fillRect(L+(wnP-.4)*dx,Tp-6,(w0-.2)*dx,B-Tp+12);c.strokeStyle=CA;c.lineWidth=1.5;c.strokeRect(L+(wnP-.4)*dx,Tp-6,(w0-.2)*dx,B-Tp+12);T(c,'문제 x',L+(wnP+w0/2-.5)*dx,Tp-14,CA,11,'center','middle','800');
+  const yi=wnP+w0+hz-1;c.fillStyle='rgba(255,209,102,.2)';c.fillRect(L+(yi-.4)*dx,Tp-6,.8*dx,B-Tp+12);T(c,'정답 y',L+yi*dx,Tp-14,GO,11,'center','middle','800');
+  c.strokeStyle='#5a6b85';c.lineWidth=1.5;c.beginPath();WS.forEach((v,i)=>{const x=L+i*dx;i?c.lineTo(x,Y(v)):c.moveTo(x,Y(v));});c.stroke();
+  WS.forEach((v,i)=>{const inX=i>=wnP&&i<wnP+w0;c.beginPath();c.arc(L+i*dx,Y(v),4,0,7);c.fillStyle=inX?CA:i===yi?GO:'#5a6b85';c.fill();T(c,String(i+1),L+i*dx,B+12,i===yi?GO:'#5a6b85',8);});
+  $('#wnOut').innerHTML=`샘플 ${wnP+1}: x = [${WS.slice(wnP,wnP+w0).join(', ')}]  (${wnP+1}~${wnP+w0}번째)\n         y = <span class="w">${WS[yi]}</span>  (${yi+1}번째${hz>1?`, 창 끝에서 ${hz}칸 뒤`:', 바로 다음 값'})\n<span class="p">샘플 수 = ${N} − ${w0} − ${hz} + 1 = ${M}</span>`;
+  $('#wnN').textContent=M;$('#wnN100').textContent=100-w0-hz+1;$('#wnNext').textContent=wnP>=M-1?'마지막 샘플 (처음으로 ↺)':'창 한 칸 밀기 ▶';}
+$('#wnW').oninput=()=>{wnP=0;wnDraw();};$('#wnH').oninput=()=>{wnP=0;wnDraw();};
+$('#wnNext').onclick=()=>{const M=WS.length-(+$('#wnW').value)-(+$('#wnH').value)+1;wnP=(wnP+1)%M;wnDraw();vib(8);};$('#wnReset').onclick=()=>{wnP=0;wnDraw();};
+quiz('q1','a',ok=>`<div class="res ${ok?'g':'r'}">${ok?'정답!':'아쉬워요.'} 정답은 <b>95개</b>. 정답 칸이 될 수 있는 것은 <b>6번째부터 100번째까지</b> 95개뿐 — 앞의 다섯 개는 정답이 될 과거가 부족합니다. 100 − 5 − 1 + 1 = 95. 온도·압력 두 가지를 함께 넣으면 <b>(95, 5, 2)</b> 모양의 3차원 데이터가 됩니다.</div>`);
+let fsF=2;
+function fsDraw(){const N=+$('#fsN').value;$('#fsNv').textContent=N;const M=N-5;$('#fsOut').innerHTML=`&gt;&gt;&gt; data.shape          <span class="p"># 끝없는 기록 한 줄</span>\n<span class="o">(${N}, ${fsF})</span>\n&gt;&gt;&gt; X, y = make_windows(data, w=5, h=1)\n&gt;&gt;&gt; X.shape, y.shape\n<span class="o">((${M}, 5, ${fsF}), (${M},))</span>   <span class="p"># (샘플, 타임스텝, 특성)</span>`;}
+single('[data-ft]','ft',v=>{fsF=+v;fsDraw();});$('#fsN').oninput=fsDraw;
+
+/* ===== ③ 기울기 ===== */
+let gdClip=false;const CAP=5;
+function gdDraw(){const f=+$('#gdF').value,K=+$('#gdK').value;$('#gdFv').textContent=f.toFixed(2);$('#gdKv').textContent=K;
+  const vals=[];for(let k=0;k<=K;k++){let v=Math.pow(f,k);if(gdClip&&v>CAP)v=CAP;vals.push(v);}
+  const lg=vals.map(v=>Math.log10(v)),lo=Math.min(-1,Math.floor(Math.min(...lg))),hi=Math.max(1,Math.ceil(Math.max(...lg)));
+  const{c,w,h}=prep($('#gdCv'),.6);const L=50,R=w-12,Tp=12,B=h-26;const X=k=>L+(R-L)*k/K,Y=l=>B-(B-Tp)*(l-lo)/(hi-lo);
+  const st=Math.max(1,Math.ceil((hi-lo)/6));for(let e=hi;e>=lo;e-=st){c.strokeStyle=e===0?'#5a6b85':'#1e2633';c.beginPath();c.moveTo(L,Y(e));c.lineTo(R,Y(e));c.stroke();T(c,e===0?'1':`10${sup(e)}`,L-5,Y(e),'#5a6b85',9,'right');}
+  T(c,'걸음 →',R,B+16,MU,10,'right');T(c,'0',L,B+12,'#5a6b85',9);T(c,String(K),R,B+12,'#5a6b85',9);
+  const col=f<1?BAD:f>1?GO:OK;c.strokeStyle=col;c.lineWidth=3;c.beginPath();lg.forEach((l,k)=>{k?c.lineTo(X(k),Y(l)):c.moveTo(X(k),Y(l));});c.stroke();
+  if(gdClip&&f>1){c.setLineDash([5,4]);c.strokeStyle=OK;c.lineWidth=1.5;c.beginPath();c.moveTo(L,Y(Math.log10(CAP)));c.lineTo(R,Y(Math.log10(CAP)));c.stroke();c.setLineDash([]);T(c,`클리핑 상한 ${CAP}`,R-4,Y(Math.log10(CAP))-9,OK,10,'right');}
+  const v=Math.pow(f,K);const zeros=v<1?Math.ceil(-Math.log10(v))-1:0;
+  $('#gdOut').innerHTML=`${f.toFixed(2)} ^ ${K} = <span class="w">${sci(v)}</span>${v<1?`   <span class="p">(${pc(v)}${zeros>=3?`, 소수점 아래 0이 ${zeros}개`:''})</span>`:`   <span class="p">(${v.toFixed(1)}배)</span>`}`;
+  let m;if(f<1)m=`<div class="res r">1보다 작은 수가 거듭 곱해지면 신호가 <b>사라집니다</b> — <b>기울기 소실</b>. tanh의 기울기는 최대 1이라 보통 1보다 작은 수가 곱해지고, 먼 과거의 가중치는 거의 고쳐지지 않습니다. 소실은 <b>구조를 바꿔야</b>(LSTM) 풀립니다.</div>`;
+  else if(f>1)m=gdClip?`<div class="res g">기울기 크기에 상한을 두는 <b>클리핑</b>으로 폭주는 막을 수 있습니다(실제로는 기울기 벡터의 크기를 제한).</div>`:`<div class="res y">1보다 크면 거꾸로 <b>폭주</b>합니다${f===1.1&&K===50?' — 1.1을 쉰 번 곱하면 <b>약 117배</b>':''}. 클리핑을 켜 보세요.</div>`;
+  else m='<div class="res g">정확히 1이면 신호가 그대로 — LSTM 셀 상태가 노리는 길입니다.</div>';$('#gdMsg').innerHTML=m;}
+$('#gdF').oninput=gdDraw;$('#gdK').oninput=gdDraw;$$('[data-gp]').forEach(b=>b.onclick=()=>{const[f,k]=b.dataset.gp.split(',');$('#gdF').value=f;$('#gdK').value=k;gdDraw();vib(8);});
+$('#gdClip').onclick=()=>{gdClip=!gdClip;$('#gdClip').classList.toggle('on',gdClip);gdDraw();};
+function ldDraw(){const d=+$('#ldD').value;$('#ldDv').textContent=d;const fill=['그','뒤로','여러','나라를','옮겨','다니며','일했고,','지금은','서울에서','작은','회사를','운영하는데,'];let mid=[];for(let i=0;i<d-1;i++)mid.push(fill[i%fill.length]);
+  $('#ldOut').innerHTML=`<span class="w">프랑스에서</span> 자랐고, ${mid.length>14?mid.slice(0,6).join(' ')+` <span class="p">… (${mid.length-12}단어 더) …</span> `+mid.slice(-6).join(' '):mid.join(' ')} <span class="o">그래서 무슨 말을 편하게 할까요?</span>`;
+  $('#ldR').textContent=pc(Math.pow(.9,d));$('#ldL').textContent=pc(Math.pow(.99,d));$('#ldN').textContent=d;}
+$('#ldD').oninput=ldDraw;
+
+/* ===== ④ LSTM 셀 ===== */
+const sv=id=>+$(id).value;
+function lcDraw(){const C=sv('#lcC'),F=sv('#lcF'),I=sv('#lcI'),G=sv('#lcG'),O=sv('#lcO');$('#lcCvl').textContent=String(C);$('#lcFv').textContent=F.toFixed(2);$('#lcIv').textContent=I.toFixed(2);$('#lcGv').textContent=String(G);$('#lcOv').textContent=O.toFixed(2);
+  const keep=C*F,add=I*G,Cn=keep+add,Hn=O*Math.tanh(Cn);
+  const{c,w,h}=prep($('#lcCv'),.6);const y=h*.34,L=16,R=w-16;
+  c.fillStyle='#2a2f3a';rr(c,L,y-12,R-L,24,10);c.fill();c.strokeStyle='#4b5566';c.setLineDash([6,6]);c.beginPath();c.moveTo(L+8,y);c.lineTo(R-8,y);c.stroke();c.setLineDash([]);
+  T(c,'셀 상태 (컨베이어 벨트) →',L,14,MU,10,'left');
+  const nx=[L+20,w*.36,w*.62,R-20];
+  const node=(x,yy,s,col,r)=>{c.beginPath();c.arc(x,yy,r||16,0,7);c.fillStyle='#10141b';c.fill();c.strokeStyle=col;c.lineWidth=2.5;c.stroke();T(c,s,x,yy,col,14,'center','middle','800');};
+  T(c,`c = ${C}`,nx[0],y+28,CA,12,'center','middle','800');node(nx[1],y,'×',BAD);node(nx[2],y,'+',OK);T(c,`c' = ${+Cn.toFixed(3)}`,nx[3]-20,y+28,GO,12,'right','middle','800');
+  T(c,`망각 f = ${F.toFixed(2)}`,nx[1],y-32,BAD,11,'center','middle','700');T(c,`→ ${+keep.toFixed(3)}`,nx[1],y+28,BAD,11,'center','middle','700');
+  const gy=h*.62;node(nx[2]-34,gy,'×',PU,14);T(c,`입력 i = ${I.toFixed(2)}`,nx[2]-34,gy+28,PU,11,'center','middle','700');T(c,`새 내용 g = ${G}`,nx[2]-34-70,gy,PU,11,'center','middle','700');arrow(c,nx[2]-34,gy-14,nx[2]-6,y+14,PU,1.5);T(c,`+${+add.toFixed(3)}`,nx[2]+18,y+28,OK,11,'left','middle','700');
+  const oy=h*.86;arrow(c,nx[3]-4,y+14,nx[3]-4,oy-16,GO,1.5);node(nx[3]-4,oy,'×',GO,14);T(c,`출력 o = ${O.toFixed(2)} × tanh(c')`,nx[3]-34,oy,GO,11,'right','middle','700');T(c,`h = ${Hn.toFixed(3)}`,nx[3]-34,oy+18,OK,11,'right','middle','800');
+  $('#lcOut').innerHTML=`c' = f×c + i×g = ${F.toFixed(2)}×${C} + ${I.toFixed(2)}×${G} = ${+keep.toFixed(3)} + ${+add.toFixed(3)} = <span class="w">${+Cn.toFixed(3)}</span>\nh  = o × tanh(c') = ${O.toFixed(2)} × ${Math.tanh(Cn).toFixed(3)} = <span class="o">${Hn.toFixed(3)}</span>`+(F===1&&I===0?'\n<span class="p">망각 1, 입력 0 → 기억이 그대로 넘어감. LSTM이 먼 과거를 지키는 방식.</span>':'');}
+['#lcC','#lcF','#lcI','#lcG','#lcO'].forEach(id=>$(id).oninput=lcDraw);
+$('#lcQ').onclick=()=>{$('#lcC').value=10;$('#lcF').value=.9;$('#lcI').value=.5;$('#lcG').value=4;lcDraw();vib(8);};$('#lcKeep').onclick=()=>{$('#lcF').value=1;$('#lcI').value=0;lcDraw();vib(8);};
+quiz('q2','b',ok=>`<div class="res ${ok?'g':'r'}">${ok?'정답!':'아쉬워요.'} 정답은 <b>11</b>. 10 × 0.9 = <b>9</b>(남긴 기억) + 4 × 0.5 = <b>2</b>(얹은 새 내용) = 11. 9는 새 내용을 빼먹은 값, 14는 두 문을 모두 무시하고 더한 값(10 + 4). 망각 게이트가 1이고 입력 게이트가 0이면 기억이 그대로 넘어갑니다 — 위 그림의 버튼으로 확인해 보세요.</div>`);
+
+/* ===== ④ 오래 기억 ===== */
+function lmDraw(){const f=+$('#lmF').value;$('#lmFv').textContent=f.toFixed(2);const{c,w,h}=prep($('#lmCv'),.5);const L=36,R=w-10,Tp=12,B=h-24;const X=k=>L+(R-L)*k/50,Y=v=>B-(B-Tp)*v;
+  [0,.5,1].forEach(v=>{c.strokeStyle='#1e2633';c.beginPath();c.moveTo(L,Y(v));c.lineTo(R,Y(v));c.stroke();T(c,(v*100)+'%',L-5,Y(v),'#5a6b85',9,'right');});T(c,'걸음 → 50',R,B+14,MU,10,'right');
+  [[.9,BAD,'기본 RNN ×0.9'],[f,OK,`셀 상태 ×${f.toFixed(2)}`]].forEach(([g,col,s],j)=>{c.strokeStyle=col;c.lineWidth=3;c.beginPath();for(let k=0;k<=50;k++){const x=X(k),y=Y(Math.pow(g,k));k?c.lineTo(x,y):c.moveTo(x,y);}c.stroke();T(c,s,X(50)-4,Y(Math.pow(g,50))-(j?22:12),col,11,'right','middle','800');});
+  const v=Math.pow(f,50);$('#lmL').textContent=pc(v);$('#lmX').textContent=`약 ${Math.round(v/Math.pow(.9,50))}배`;
+  $('#lmMsg').innerHTML=`<div class="res g">셀 상태의 길에서는 <b>망각 게이트 값</b>이 곱해집니다. 이 값을 0.99로 배우면 쉰 걸음 뒤에도 <b>약 60%</b>(0.99⁵⁰ ≈ 0.605)가 남습니다. 남길지 지울지를 데이터를 보고 <b>스스로 배운다</b>는 점이 핵심 — 필요 없으면 0에 가깝게 해서 지웁니다. (셀 상태 경로만 본 단순화)</div>`;}
+$('#lmF').oninput=lmDraw;
+
+/* ===== ④ 파라미터 ===== */
+function pmDraw(){const F=+$('#pmF').value,U=+$('#pmU').value;$('#pmFv').textContent=F;$('#pmUv').textContent=U;const base=U*(U+F)+U,rnn=base,lstm=4*base,gru=3*(U*(U+F)+2*U);
+  const{c,w,h}=prep($('#pmCv'),.36);const L=84,W=w-L-70;[['SimpleRNN',rnn,MU],['GRU',gru,OK],['LSTM',lstm,CA]].forEach(([n,v,col],i)=>{const y=12+i*32;T(c,n,L-8,y+11,col,12,'right','middle','800');c.fillStyle=col;rr(c,L,y,Math.max(4,W*v/lstm),22,6);c.fill();T(c,fmt(v),L+W*v/lstm+6,y+11,'#eff3f8',12,'left','middle','700');});
+  $('#pmOut').innerHTML=`<span class="p">한 묶음 = 단위×(단위+특성) + 단위 = ${U}×${U+F} + ${U} = ${fmt(base)}</span>\nSimpleRNN = 1 × ${fmt(base)} = ${fmt(rnn)}\nLSTM      = 4 × ${fmt(base)} = <span class="w">${fmt(lstm)}</span>   <span class="p">(망각·입력·출력·새 내용)</span>\nGRU       = 3 × (${fmt(base)} + ${U}) = <span class="o">${fmt(gru)}</span>   <span class="p">(업데이트·리셋·새 내용, reset_after 편향 추가)</span>\nGRU ÷ LSTM = ${(gru/lstm).toFixed(2)}  → 약 ${Math.round((1-gru/lstm)*100)}% 감소${F===2&&U===64?'  <span class="p">← 원고: 17,152 vs 13,056, 약 1/4 감소</span>':''}`;}
+$('#pmF').oninput=pmDraw;$('#pmU').oninput=pmDraw;
+
+/* ===== ④ 이상 징후 ===== */
+const AN=(()=>{const r=rng(77),a=[];for(let t=0;t<100;t++){const base=50+10*Math.sin(2*Math.PI*t/20);let act=base+gauss(r);if(t>=70&&t<=72)act+=[9,13,8][t-70];a.push({act,pred:base+.8*gauss(r)});}return a;})();
+function anDraw(){const th=+$('#anT').value;$('#anTv').textContent=th.toFixed(1);const{c,w,h}=prep($('#anCv'),.78);const L=30,R=w-8,Tp=12,mid=h*.58,B=h-18;const X=t=>L+(R-L)*t/99,Y=v=>mid-(mid-Tp)*(v-35)/40;
+  T(c,'실제 —  예측 - -',L+4,Tp+4,MU,10,'left');[40,50,60,70].forEach(v=>T(c,String(v),L-4,Y(v),'#5a6b85',9,'right'));
+  c.strokeStyle='#eff3f8';c.lineWidth=1.8;c.beginPath();AN.forEach((p,t)=>{t?c.lineTo(X(t),Y(p.act)):c.moveTo(X(t),Y(p.act));});c.stroke();
+  c.strokeStyle=CA;c.setLineDash([4,3]);c.lineWidth=1.5;c.beginPath();AN.forEach((p,t)=>{t?c.lineTo(X(t),Y(p.pred)):c.moveTo(X(t),Y(p.pred));});c.stroke();c.setLineDash([]);
+  const eT=mid+18,eY=v=>B-(B-eT)*Math.min(v,15)/15;T(c,'예측 오차 |실제 − 예측|',L+4,eT-6,MU,10,'left');
+  let al=[],fa=0;AN.forEach((p,t)=>{const e=Math.abs(p.act-p.pred),hit=e>th;if(hit){al.push(t);if(t<70||t>72)fa++;}c.fillStyle=hit?BAD:'#3a4a63';c.fillRect(X(t)-1.6,eY(e),3.2,B-eY(e));});
+  c.strokeStyle=GO;c.setLineDash([5,4]);c.beginPath();c.moveTo(L,eY(th));c.lineTo(R,eY(th));c.stroke();c.setLineDash([]);T(c,`문턱 ${th.toFixed(1)}`,R,eY(th)-8,GO,10,'right');
+  al.forEach(t=>{c.fillStyle='rgba(255,125,125,.18)';c.fillRect(X(t)-3,Tp,6,mid-Tp);});
+  const caught=[70,71,72].filter(t=>al.includes(t)).length;
+  $('#anMsg').innerHTML=`<div class="res ${caught===3&&fa===0?'g':caught<3?'r':'y'}">진짜 이상(70~72번째)을 <b>${caught}/3</b> 잡았고, 정상 구간에서 <b>헛경보 ${fa}번</b>. 문턱을 낮추면 헛경보가, 높이면 놓침이 늘어납니다. 정상 흐름만 배운 모델의 예측에서 실제 값이 <b>평소보다 크게 벗어나는 순간</b>이 이상 징후 후보입니다.</div>`;}
+$('#anT').oninput=anDraw;
+
+/* 나의 예 */
+const MK='memorybelt.mine';let mine=[];try{mine=JSON.parse(localStorage.getItem(MK)||'[]');if(!Array.isArray(mine))mine=[];}catch(e){mine=[];}
+const saveM=()=>{try{localStorage.setItem(MK,JSON.stringify(mine));}catch(e){}};
+function drawMine(){$('#mine').innerHTML=mine.length?mine.map((m,i)=>`<div><span>🧠 ${esc(m)}</span><button data-d="${i}" aria-label="지우기">✕</button></div>`).join(''):'<p class="note">하루 단위인지 일주일 단위인지 — 그것이 바로 윈도우 크기를 정하는 일입니다.</p>';
+  $$('#mine button').forEach(b=>b.onclick=()=>{mine.splice(+b.dataset.d,1);saveM();drawMine();});}
+$('#myAdd').onclick=()=>{const v=$('#myIn').value.trim();if(!v)return;mine.unshift(v);mine=mine.slice(0,30);saveM();$('#myIn').value='';drawMine();toast('기록했습니다!');};
+$('#myIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('#myAdd').click();});
+
+/* 탭 */
+function redraw(){if(!$('#tab-t1').hidden){hkDraw();seqDraw();shDraw();unDraw();hsDraw();}if(!$('#tab-t2').hidden){wnDraw();fsDraw();}if(!$('#tab-t3').hidden){gdDraw();ldDraw();}if(!$('#tab-t4').hidden){lcDraw();lmDraw();pmDraw();anDraw();}}
+function show(t){$$('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.tab===t));['t1','t2','t3','t4'].forEach(k=>$('#tab-'+k).hidden=k!==t);redraw();window.scrollTo(0,0);}
+$$('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.tab));
+let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(redraw,120);});
+hsBtns();drawMine();redraw();
+})();
+</script>
+</body>
+</html>
